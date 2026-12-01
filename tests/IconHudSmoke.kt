@@ -2,7 +2,7 @@ import com.omega.vision.*
 fun main(){
     val w=640;val h=288
     check(IconHud.scan(IntArray(w*h){0xff777777.toInt()},w,h).isEmpty())
-    val icon=HudIcon.values().mapIndexed{i,k->IconMatch(k,.15f+i*.12f,.7f,.02f,.045f,.94f)}
+    val icon=HudIcon.values().take(6).mapIndexed{i,k->IconMatch(k,.15f+i*.12f,.7f,.02f,.045f,.94f)}
     val tracker=IconTracker()
     check(tracker.update(1,icon).isEmpty())
     check(tracker.update(2,icon).size==6)

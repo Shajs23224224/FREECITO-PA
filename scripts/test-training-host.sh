@@ -9,3 +9,8 @@ java -jar build/training-host/hud.jar
 
 kotlinc vision/src/main/java/com/omega/vision/IconHud.kt tests/IconHudSmoke.kt -jvm-target 17 -include-runtime -d build/training-host/icons.jar
 java -jar build/training-host/icons.jar
+
+javac --release 17 -d build/training-host app/src/main/java/com/omega/ai/game/HudPlanner.java tests/HudPlannerSmoke.java
+java -ea -cp build/training-host com.omega.ai.game.HudPlannerSmoke
+javac --release 17 -d build/training-host app/src/main/java/com/omega/ai/game/RouteMemory.java tests/RouteMemorySmoke.java
+java -ea -cp build/training-host com.omega.ai.game.RouteMemorySmoke

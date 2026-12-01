@@ -1,3 +1,23 @@
+# OMEGA v1.0.21
+
+El adaptador puede centrar una referencia y verificar la alineación con dos observaciones nuevas. La elección de referencia combina confianza, posición y área. Una pérdida visual suspende el seguimiento hasta observar dos veces la referencia. Tras abandonar un objetivo por atasco, puede reconsiderarlo al cabo de doce segundos. El resumen registra alineaciones por sesión. Estas funciones requieren validación en el dispositivo.
+
+# OMEGA v1.0.20
+
+La revisión incorpora cinco fases experimentales al adaptador de entrenamiento de Free Fire.
+
+1. **Percepción y verificación.** Combina muestras de escena y crecimiento de una referencia seguida por el detector. Un desplazamiento horizontal de la imagen se registra como posible giro. La entrega de un toque y el efecto observado tienen registros separados.
+2. **Objetivo y memoria.** Selecciona referencias entre clases estáticas reconocibles por el modelo general. Mantiene la identidad mientras sigue visible, corrige el rumbo y estima llegada por crecimiento y centrado en dos lecturas tras un gesto. Recuerda hasta doce vistas distintas. Tras intentos repetidos sin progreso, abandona temporalmente la referencia.
+3. **Decisión y controles.** Prioriza curación, oportunidades contextuales, recuperación y exploración. Puede retomar la referencia tras una interrupción si sigue visible. Los nuevos controles requieren texto exacto y estable en español o inglés. Recoger requiere una lectura de ocupación de mochila y se verifica con un aumento. Equipar e interactuar requieren un mensaje posterior explícito. Si la interfaz muestra otros textos, estos controles pueden quedar inactivos.
+4. **Adaptación local.** Mantiene puntuaciones por gesto y presencia de referencia a partir de resultados observados. Guarda esas puntuaciones entre sesiones. Ajusta dentro de cada sesión el tiempo de espera por gesto según la demora de confirmaciones anteriores. Las observaciones inciertas se contabilizan por separado.
+5. **Explicación y evaluación.** El panel muestra el motivo de la acción. El historial compara la sesión actual y la anterior por intentos, confirmaciones, esperas inciertas, metas visuales y bucles. Una meta visual es una estimación de aproximación, no una medición de posición del personaje.
+
+Las pruebas del planificador y la memoria de ruta se ejecutan con bash scripts/test-training-host.sh en un entorno con Java 17 y Kotlin. El flujo Android del proyecto compila la aplicación y verifica el APK. Esta entrega contiene el código fuente. La eficacia en el juego y el rendimiento en un Galaxy A21s siguen pendientes de medición.
+
+# OMEGA v1.0.19
+
+El adaptador de entrenamiento usa el resultado observado para elegir el siguiente gesto. Si el movimiento produce un cambio visual sostenido, mantiene el rumbo una vez. Si el efecto queda sin confirmar, cambia de dirección y prioriza un salto si el HUD lo permite. Los gestos sin efecto confirmado tienen una pausa por control. La curación requiere salud baja y botiquín disponibles. La memoria del plan se reinicia al salir del juego.
+
 # OMEGA v1.0.18 — fase correctiva 6
 
 Consulta [informe de fase 6](docs/CORRECCIONES-FASE-06-v1.0.18.md). Compilación Android pendiente.

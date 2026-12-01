@@ -1,0 +1,60 @@
+package com.omega.ai.game;
+
+public class RouteMemorySmoke {
+    public static void main(String[] args) {
+        long sec=1_000_000_000L;
+        RouteMemory route=new RouteMemory();
+        route.observe(7,.25f,.06f,sec-10);
+        assert route.target()==-1;
+        route.observe(7,.25f,.06f,sec);
+        route.deliveredMove(7);
+        assert route.target()==7 && route.heading()==1;
+        route.observe(7,.27f,.061f,sec+1);
+        assert route.target()==7;
+        route.observe(7,.52f,.10f,sec+2);
+        assert route.progressed(7,.06f,sec);
+        assert !route.progressed(7,.06f,sec+2);
+        route.observe(7,.52f,.10f,sec+2);
+        assert route.target()==7;
+        route.observe(7,.52f,.10f,sec+3);
+        assert route.target()==-1 && route.summary().contains("metas=1");
+        route.observe(8,.5f,.04f,2*sec-1);
+        route.observe(8,.5f,.04f,2*sec);
+        assert !route.progressed(7,.02f,sec);
+        assert !route.visible(4*sec);
+        float[] a=new float[64], b=new float[64];
+        for(int i=0;i<64;i++) a[i]=(i%3)*.4f;
+        for(int i=1;i<64;i++) b[i]=a[i-1];
+        assert RouteMemory.lateralShift(a,b);
+        assert !RouteMemory.lateralShift(a,a);
+        route.remember(a);route.remember(b);route.remember(a);
+        route.result("MOVE",false,true,2*sec,4*sec);
+        route.result("MOVE",false,true,2*sec,7*sec);
+        assert route.paused(8*sec) && !route.paused(10*sec);
+        route.result("MOVE",true,false,sec/4,11*sec);
+        assert route.window("MOVE")==sec && route.window("HEAL")==5*sec;
+        assert route.summary().contains("recuperados=1");
+        route.resetView();
+        assert !route.visible(12*sec);
+        RouteMemory aim=new RouteMemory();
+        aim.observe(11,.2f,.04f,1);
+        aim.observe(11,.2f,.04f,2);
+        aim.observe(11,.47f,.04f,4);
+        assert !aim.aligned(11,.2f,3);
+        aim.observe(11,.48f,.041f,5);
+        assert aim.aligned(11,.2f,3);
+        assert !aim.progressed(11,.04f,3);
+        aim.missing(6);
+        assert !aim.visible(6) && !aim.aligned(11,.2f,3);
+        aim.observe(11,.49f,.04f,7);
+        assert !aim.visible(7);
+        aim.observe(11,.49f,.04f,8);
+        assert aim.visible(8) && !aim.aligned(11,.2f,3);
+        aim.result("MOVE",false,true,1,10);
+        aim.result("MOVE",false,true,1,11);
+        aim.result("MOVE",false,true,1,12);
+        assert !aim.eligible(11,11*sec) && aim.eligible(11,12*sec+12);
+        assert RouteMemory.rank(.85f,.5f,.07f)>RouteMemory.rank(.9f,.05f,.01f);
+        System.out.println("PASS visual route, fresh evidence, arrival, return, loop recovery, timing, summary");
+    }
+}

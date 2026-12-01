@@ -24,7 +24,7 @@ object GameBinding {
     @Volatile internal var training:FreeFireTrainingAdapter?=null
         private set
     val adapter:AuthorizedGameAdapter? get()=training
-    internal fun beginTraining(){training?.stop();training=FreeFireTrainingAdapter()}
+    internal fun beginTraining(context:android.content.Context){training?.stop();training=FreeFireTrainingAdapter(context.getSharedPreferences("omega_route_v1",android.content.Context.MODE_PRIVATE))}
     internal fun endTraining(){training?.stop();training=null}
     internal fun ingest(snapshot:VisionSnapshot){training?.ingest(snapshot)}
     fun connection():Connection = runCatching {

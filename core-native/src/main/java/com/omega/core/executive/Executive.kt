@@ -5,7 +5,7 @@ enum class Outcome { SUCCESS, FAILURE, UNKNOWN }
 data class Resource(val id:String,val count:Int,val desired:Int) {
     init { require(id.length in 1..64 && count in 0..1000000 && desired in 0..1000000) }
 }
-data class Offer(val id:String,val family:Family,val resource:String?=null,val costResource:String?=null,val cost:Int=0,val virtualOnly:Boolean=false) {
+data class Offer(val id:String,val family:Family,val resource:String?=null,val costResource:String?=null,val cost:Int=0,val virtualOnly:Boolean=false,val observedPrompt:Boolean=false) {
     init { require(id.length in 1..80 && cost in 0..1000000 && (resource==null||resource.length in 1..64) && (costResource==null||costResource.length in 1..64)) }
 }
 data class Receipt(val commandId:String,val outcome:Outcome,val rewardOverride:Float?=null,val continueAfterUnknown:Boolean=false){init{require(rewardOverride==null||rewardOverride.isFinite()&&rewardOverride in -1f..1f)}}
@@ -67,13 +67,13 @@ class Executive(private val port:GamePort,private val session:String,private val
                 val delta=if(item==null)null else stock[item]?.count?.minus(old.before[item]?:0)
                 val verified=when(old.offer.family){
                     Family.COLLECT,Family.EXCHANGE_VIRTUAL -> delta!=null&&delta>0
-                    Family.USE -> delta!=null&&delta<0
+                    Family.USE -> if(old.offer.observedPrompt) true else delta!=null&&delta<0
                     Family.COVER,Family.RELOAD,Family.HEAL,Family.ENGAGE,Family.DISENGAGE -> TacticalPolicy.confirmed(CombatAction.valueOf(old.offer.family.name),old.combat,state.combat)
                     else -> true // owner API receipt is the only evidence for these operations
                 }
                 val outcome=if(receipt.outcome==Outcome.SUCCESS&&!verified)Outcome.UNKNOWN else receipt.outcome
                 pending=null
-                if(outcome==Outcome.UNKNOWN){if(!receipt.continueAfterUnknown||old.offer.family !in setOf(Family.EXPLORE,Family.INSPECT,Family.HEAL))halt()}
+                if(outcome==Outcome.UNKNOWN){if(!receipt.continueAfterUnknown||!old.offer.observedPrompt&&old.offer.family !in setOf(Family.EXPLORE,Family.INSPECT,Family.HEAL))halt()}
                 else if(permissionGate() && port.authorized() && port.scope==scope){
                     visits[old.offer.family]=(visits[old.offer.family]?:0).coerceAtMost(1_000_000)+1
                     val reward=if(outcome==Outcome.FAILURE)-1f else receipt.rewardOverride?:if(old.offer.family==Family.EXCHANGE_VIRTUAL).9f else 1f
@@ -94,6 +94,7 @@ class Executive(private val port:GamePort,private val session:String,private val
             val needs=r!=null&&r.count<r.desired
             val affordable=a.cost==0 || (a.costResource!=null&&(stock[a.costResource]?.count?:-1)>=a.cost)
             if(!affordable)return -1
+            if(a.observedPrompt && a.cost==0 && a.family in setOf(Family.EQUIP,Family.USE))return 75
             return when(a.family){
                 Family.COLLECT -> if(needs&&a.cost==0)90 else -1
                 Family.EXCHANGE_VIRTUAL -> if(needs&&a.cost>0)70 else -1

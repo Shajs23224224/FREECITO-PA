@@ -12,7 +12,7 @@ ui=(java/'MainActivity.kt').read_text()
 assert 'FreeFireLauncher.open(this)' in ui and 'INICIAR IA' in ui and 'TrainingCalibrationActivity' not in ui and 'TrainingProfile.load' not in ui
 assert 'Settings.ACTION_ACCESSIBILITY_SETTINGS' in ui and 'TouchBridge.startObservation()' in ui
 binding=(java/'game/GameBinding.kt').read_text()
-assert 'FreeFireTrainingAdapter()' in binding and 'accessibilityTestScopeConfirmed()==true' in binding
+assert 'FreeFireTrainingAdapter(' in binding and 'accessibilityTestScopeConfirmed()==true' in binding
 service=next(s for s in manifest.findall('application/service') if s.get(ns+'name')=='.accessibility.OmegaTouchService')
 assert service.get(ns+'permission')=='android.permission.BIND_ACCESSIBILITY_SERVICE'
 xml=ET.parse(base/'res/xml/omega_touch_service.xml').getroot()

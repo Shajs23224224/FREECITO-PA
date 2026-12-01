@@ -145,7 +145,7 @@ class OmegaTouchService:AccessibilityService(){
     }
     private fun resumeFromPanel(){
         if(observing||!RuntimeSession.canStart()||rootInActiveWindow?.packageName?.toString()!=FreeFireLauncher.PACKAGE)return
-        GameBinding.beginTraining()
+        GameBinding.beginTraining(this)
         if(RuntimeSession.start()&&startObservation()){panelText="Buscando entrenamiento";SessionDiagnostics.event("panel","resumed_new_session",true)}
         else{keepPanelOnStop=true;try{RuntimeSession.stop("floating_start_failed")}finally{keepPanelOnStop=false};panelText="No se pudo iniciar"}
     }

@@ -19,5 +19,15 @@ fun main(){
     e.close();e.close();check(p.stops==2)
     val q=TestPort();val z=Executive(q,"other",{now},100);q.permission=false;q.state=state(1);check(z.tick(true).status=="unauthorized"&&q.commands.isEmpty())
     val k=TestPort();val x=Executive(k,"delta",{now},100);k.state=state(1);x.tick(true);now++;k.state=state(2,0,Receipt(k.commands.single().id,Outcome.SUCCESS));check(x.tick(true).result?.outcome==Outcome.UNKNOWN&&x.tick(true).status=="blocked")
+    for(family in listOf(Family.EQUIP,Family.USE)){
+        val prompt=TestPort();val exec=Executive(prompt,"prompt",{now},100)
+        fun promptState(seq:Long,visible:Boolean,receipt:Receipt?=null)=GameState(prompt.scope,seq,now,emptyList(),listOf(Offer("label",family,virtualOnly=true,observedPrompt=visible)),receipt)
+        prompt.state=promptState(1,false);check(exec.tick(true).status=="no_eligible_offer")
+        prompt.state=promptState(2,true);check(exec.tick(true).status=="submitted")
+        prompt.state=promptState(3,true,Receipt(prompt.commands.single().id,Outcome.UNKNOWN,continueAfterUnknown=true))
+        check(exec.tick(true).result?.outcome==Outcome.UNKNOWN)
+        prompt.state=promptState(4,true);check(exec.tick(true).status=="submitted")
+        exec.close()
+    }
     println("PASS: authorization, fresh sequence, inventory deficits, virtual-only, affordability, single in-flight, receipt, delta, timeout, stop")
 }

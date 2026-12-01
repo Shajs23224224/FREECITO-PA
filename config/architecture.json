@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1.0.18",
+  "version": "1.0.21",
   "status": "compressed_modules_executable_untrained",
   "main": 824,
   "intermediate": 32,
@@ -429,7 +429,7 @@
     "combat_controls_verified": false,
     "marker_required": true,
     "training_verified_on_device": false,
-    "receipt": "movement change proxy; healing requires health increase; unconfirmed gestures not rewarded",
+    "receipt": "motion plus growth of tracked landmark; healing requires health increase; contextual prompts require observed postcondition",
     "real_experiences_verified": 0,
     "automatic_actions": [
       "move",
@@ -439,6 +439,7 @@
       "prone",
       "heal"
     ],
+    "ocr_context_actions": ["pickup", "equip", "interact"],
     "manual_calibration": false,
     "hud_discovery": "multiscale normalized icon correlation, six screenshot-derived grayscale prototypes, two-frame stable association",
     "camera_control": "not automatically verified",

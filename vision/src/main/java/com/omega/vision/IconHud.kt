@@ -1,6 +1,6 @@
 package com.omega.vision
 import kotlin.math.*
-enum class HudIcon { MOVE, SPRINT, JUMP, CROUCH, PRONE, HEAL }
+enum class HudIcon { MOVE, SPRINT, JUMP, CROUCH, PRONE, HEAL, PICKUP, EQUIP, INTERACT }
 data class IconMatch(val kind:HudIcon,val x:Float,val y:Float,val radiusX:Float,val radiusY:Float,val score:Float)
 object IconHud {
     private val patterns=listOf(
