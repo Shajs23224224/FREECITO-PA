@@ -54,7 +54,7 @@ class MainActivity : Activity() {
             minHeight=dp(48);isClickable=true;isFocusable=true;setOnClickListener{showAccessSettings()}
         }
         root.addView(accessLink,LinearLayout.LayoutParams(-1,-2))
-        root.addView(label("v1.0.21 · Control flotante",12f,Color.LTGRAY).apply { setPadding(0,dp(16),0,0) })
+        root.addView(label("v1.0.22 · Control flotante",12f,Color.LTGRAY).apply { setPadding(0,dp(16),0,0) })
         root.addView(Button(this).apply{text="Ver diagnóstico e historial";isAllCaps=false;setOnClickListener{showDiagnostic()}})
         val scroll=android.widget.ScrollView(this).apply{isFillViewport=true;addView(root)}
         setContentView(scroll); render()
@@ -137,15 +137,18 @@ class MainActivity : Activity() {
         if(Build.VERSION.SDK_INT<30){launchMessage="La captura local requiere Android 11 o superior";render();return}
         if(accessibilityEnabled()!=true||!TouchBridge.connected()){showAccessSettings();return}
         if(!FreeFireLauncher.available(this)){launchMessage="Free Fire no encontrado";render();return}
-        AlertDialog.Builder(this).setTitle("Iniciar sesión de entrenamiento")
-            .setMessage("Entra manualmente en el campo de entrenamiento autorizado. OMEGA reconoce automáticamente la zona y busca controles en la pantalla. No necesitas marcar puntos ni seleccionar una captura. No inicia partidas ni compra objetos. Usa el menú flotante Iniciar/Pausar o regresa a esta aplicación para detener la sesión. La detección experimental puede fallar.")
-            .setNegativeButton("Cancelar",null).setPositiveButton("Iniciar"){_,_->
-                if(!RuntimeSession.canStart()){render();return@setPositiveButton}
-                GameBinding.beginTraining(this)
-                if(RuntimeSession.start()&&FreeFireLauncher.open(this)&&TouchBridge.startObservation()){launchMessage=null}
-                else{RuntimeSession.stop("start_failed");GameBinding.endTraining();launchMessage="No se pudo iniciar la sesión"}
-                render()
-            }.show()
+        fun startMode(match:Boolean){
+            if(!RuntimeSession.canStart())return
+            GameBinding.beginTraining(this,match)
+            if(RuntimeSession.start()&&FreeFireLauncher.open(this)&&TouchBridge.startObservation())launchMessage=null
+            else{RuntimeSession.stop("start_failed");GameBinding.endTraining();launchMessage="No se pudo iniciar"}
+            render()
+        }
+        AlertDialog.Builder(this).setTitle("¿Qué quieres que haga OMEGA?")
+            .setMessage("Partida automática inicia una partida del modo Battle Royale seleccionado, lee el mapa y busca dónde saltar. Entrenamiento usa el campo de práctica.")
+            .setNegativeButton("Cancelar",null)
+            .setNeutralButton("Entrenamiento"){_,_->startMode(false)}
+            .setPositiveButton("Partida automática"){_,_->startMode(true)}.show()
     }
     @Deprecated("Activity result used without external AndroidX dependency")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {

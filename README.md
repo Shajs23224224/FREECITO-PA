@@ -1,3 +1,7 @@
+# OMEGA v1.0.22
+
+Selecciona Partida automática desde Iniciar IA para una sola partida en el modo Battle Royale seleccionado. La secuencia depende de textos, localidades y controles reconocibles en capturas reales. Elige una localidad cercana al indicador de avión cuando es legible o al centro del mapa. Envía el toque de destino, cierra el mapa y busca Saltar. Durante el descenso solo corrige la dirección cuando coinciden referencia visible, control aéreo y joystick estable. El campo de entrenamiento conserva su modo independiente.
+
 # OMEGA v1.0.21
 
 El adaptador puede centrar una referencia y verificar la alineación con dos observaciones nuevas. La elección de referencia combina confianza, posición y área. Una pérdida visual suspende el seguimiento hasta observar dos veces la referencia. Tras abandonar un objetivo por atasco, puede reconsiderarlo al cabo de doce segundos. El resumen registra alineaciones por sesión. Estas funciones requieren validación en el dispositivo.

@@ -14,3 +14,5 @@ javac --release 17 -d build/training-host app/src/main/java/com/omega/ai/game/Hu
 java -ea -cp build/training-host com.omega.ai.game.HudPlannerSmoke
 javac --release 17 -d build/training-host app/src/main/java/com/omega/ai/game/RouteMemory.java tests/RouteMemorySmoke.java
 java -ea -cp build/training-host com.omega.ai.game.RouteMemorySmoke
+kotlinc core-native/src/main/java/com/omega/core/executive/TrainingObservation.kt app/src/main/java/com/omega/ai/game/MatchPlan.kt tests/MatchPlanSmoke.kt -jvm-target 17 -include-runtime -d build/training-host/match.jar
+java -jar build/training-host/match.jar

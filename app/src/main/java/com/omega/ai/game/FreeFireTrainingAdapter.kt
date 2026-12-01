@@ -8,9 +8,9 @@ import com.omega.core.release.TouchRequest
 import com.omega.vision.*
 
 /** Screen-derived hypotheses only; no fixed HUD coordinates. */
-internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedPreferences):AuthorizedGameAdapter,GamePort{
-    override val title="Free Fire — entrenamiento"
-    override val memoryScope="freefire:training:auto-hud:v1"
+internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedPreferences,val matchMode:Boolean=false):AuthorizedGameAdapter,GamePort{
+    override val title=if(matchMode)"Free Fire — partida automática" else "Free Fire — entrenamiento"
+    override val memoryScope=if(matchMode)"freefire:match:drop:v1" else "freefire:training:auto-hud:v1"
     override val scope=memoryScope
     override val commandPort:GamePort get()=this
     override val accessibilityTestPackage=FreeFireLauncher.PACKAGE
@@ -43,6 +43,9 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
     private var effectWords=emptySet<String>()
     private var lowReadings=0
     private var goalReason="Buscando una referencia estable"
+    private val matchPlan=MatchPlan()
+    private var planned:MatchPlan.Action?=null
+    private var matchDelivery=false
     private var issued=0
     private val contextActions=listOf(HudIcon.PICKUP,HudIcon.EQUIP,HudIcon.INTERACT)
     private val approachLabels=setOf("bench","chair","table","dining table","potted plant","fire hydrant","stop sign")
@@ -81,7 +84,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
     @Synchronized fun status()=lastMessage
     @Synchronized fun foreground(value:Boolean){
         foreground=value
-        if(!value){planner.clear();route.resetView();prompts.clear();completedPrompts.clear();promptIcons=emptyMap();lowReadings=0;inventory=null;effectWords=emptySet();signature=null;noise=0f;verifiedAt=-1;controlAt=-1;consecutive=0;lastMarker=null;state=null;pending=null;tracker.clear();icons=emptyMap();health=null;medkits=null;lastReceipt=null;receiptKind=null;lastMessage="Fuera del juego · gestos desactivados"}
+        if(!value){matchPlan.invalidate();planned=null;matchDelivery=false;planner.clear();route.resetView();prompts.clear();completedPrompts.clear();promptIcons=emptyMap();lowReadings=0;inventory=null;effectWords=emptySet();signature=null;noise=0f;verifiedAt=-1;controlAt=-1;consecutive=0;lastMarker=null;state=null;pending=null;tracker.clear();icons=emptyMap();health=null;medkits=null;lastReceipt=null;receiptKind=null;lastMessage="Fuera del juego · gestos desactivados"}
     }
     @Synchronized fun frame(ts:Long,values:FloatArray){
         if(!active||!foreground||ts<=frameNs||values.size!=64)return
@@ -95,9 +98,47 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
             if(d!=null&&d>=p.threshold)p.changes++ else p.changes=0
         }
     }
+    private fun ingestMatch(s:VisionSnapshot,now:Long){
+        val hud=s.hud
+        if(hud!=null && hud.frameNs>lastHud){
+            lastHud=hud.frameNs
+            icons=tracker.update(lastHud,hud.value.icons)
+        }
+        val text=s.text?:return
+        if(text.frameNs<=lastOcr)return
+        lastOcr=text.frameNs
+        if(matchDelivery)return
+        planned=null
+        controlAt=-1;verifiedAt=-1
+        if(now-lastOcr !in 0..1_500_000_000L)return
+        val lines=text.value.mapNotNull{l->l.box?.let{b->HudLine(l.text,(b.left+b.right)/2,(b.top+b.bottom)/2)}}
+        val stick=icons[HudIcon.MOVE]?.takeIf{now-lastHud in 0..1_500_000_000L}?.let{floatArrayOf(it.x,it.y,it.radiusX,it.radiusY)}
+        planned=matchPlan.observe(lastOcr,lines,stick)
+        if(planned!=null){controlAt=lastOcr;verifiedAt=lastOcr}
+        lastMessage=matchPlan.status
+    }
+
+    @Synchronized fun executeMatch(){
+        val action=planned?:return
+        if(!matchMode||matchDelivery||!accessibilityTestScopeConfirmed())return
+        planned=null
+        val token=matchPlan.begin(action)
+        matchDelivery=true
+        fun finish(ok:Boolean){
+            synchronized(this){
+                matchPlan.finish(token,ok,SystemClock.elapsedRealtimeNanos())
+                matchDelivery=false
+                lastMessage=matchPlan.status
+                SessionDiagnostics.event("partida","gesto "+action.stage.name+" entregado="+ok+" destino="+matchPlan.destination,true)
+            }
+        }
+        val duration=if(action.stage==MatchPlan.Stage.DESCENT)350L else 85L
+        if(!TouchBridge.submit(TouchRequest(action.x,action.y,action.endX,action.endY,duration,SystemClock.elapsedRealtime()),::finish))finish(false)
+    }
     @Synchronized fun ingest(s:VisionSnapshot){
         if(!active||!foreground)return
         val now=SystemClock.elapsedRealtimeNanos()
+        if(matchMode){ingestMatch(s,now);return}
         val tracks=s.tracks?.takeIf{now-it.frameNs in 0..1_000_000_000L}
         if(tracks!=null && verifiedAt>=0 && now-verifiedAt in 0..2_500_000_000L){
             val candidates=tracks.value.filter{route.eligible(it.id,tracks.frameNs) && it.seenNs==tracks.frameNs && it.detection.score>=.7f && it.detection.label.lowercase() in approachLabels}

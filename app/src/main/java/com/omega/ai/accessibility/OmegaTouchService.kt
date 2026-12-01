@@ -135,7 +135,9 @@ class OmegaTouchService:AccessibilityService(){
         if(Looper.myLooper()!=Looper.getMainLooper()){main.post{dismissPanel()};return}
         panelEnabled=false;main.removeCallbacks(panelPoll);removePanel()
     }
+    private var resumeMatch=false
     private fun pauseFromPanel(){
+        resumeMatch=GameBinding.training?.matchMode==true
         if(!observing)return
         TouchBridge.disarm()
         panelText="Pausado"
@@ -145,7 +147,7 @@ class OmegaTouchService:AccessibilityService(){
     }
     private fun resumeFromPanel(){
         if(observing||!RuntimeSession.canStart()||rootInActiveWindow?.packageName?.toString()!=FreeFireLauncher.PACKAGE)return
-        GameBinding.beginTraining(this)
+        GameBinding.beginTraining(this,resumeMatch)
         if(RuntimeSession.start()&&startObservation()){panelText="Buscando entrenamiento";SessionDiagnostics.event("panel","resumed_new_session",true)}
         else{keepPanelOnStop=true;try{RuntimeSession.stop("floating_start_failed")}finally{keepPanelOnStop=false};panelText="No se pudo iniciar"}
     }

@@ -85,7 +85,7 @@ object RuntimeSession {
         if(capture)return false // one capture producer per session
         if (!GameBinding.canCapture() || !resourceHealthy() || engine?.observe() != true) return false
         vision=VisionEngine(app);configureVision()
-        capture = true; if(budget.commands)TouchBridge.arm(); message = "Observación experimental · v1.0.21"; publish();return true
+        capture = true; if(budget.commands)TouchBridge.arm(); message = "Observación experimental · v1.0.22"; publish();return true
     }
     @Synchronized fun submit(buffer: ByteBuffer, w: Int, h: Int, row: Int, pixel: Int, ts: Long, token:String?): Boolean {
         if(!lifecycle.accepts(token)||closing||!capture||!GameBinding.canCapture()||!resourceHealthy()||capturePaused())return false
@@ -103,7 +103,9 @@ object RuntimeSession {
             GameBinding.ingest(it)
             val ready=GameBinding.accessibilityTarget()!=null
             if(budget.commands&&ready)TouchBridge.arm() else TouchBridge.disarm()
-            if(GameBinding.training==null||budget.commands&&ready)neural?.offer(it)
+            if(GameBinding.training?.matchMode==true){
+                if(budget.commands&&ready)GameBinding.training?.executeMatch()
+            }else if(GameBinding.training==null||budget.commands&&ready)neural?.offer(it)
             else SessionDiagnostics.event("executive","waiting_visual_evidence_or_resource_budget")
             configureVision()
         }
