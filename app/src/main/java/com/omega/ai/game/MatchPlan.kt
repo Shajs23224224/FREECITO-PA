@@ -30,6 +30,18 @@ internal class MatchPlan {
         Stage.DESCENT->"Descenso hacia $destination"
         Stage.DONE->"Secuencia de salto terminada"
     }
+    fun canJoinGround(stableHud:Boolean,words:List<String>):Boolean {
+        if(!stableHud || pending!=null)return false
+        val airborne=words.any{it in setOf("saltar","jump","eject","pular","paracaidas","parachute","open parachute","abrir paracaidas","abrir paraquedas")}
+        if(airborne || words.count{it in places}>=3)return false
+        return when(stage){
+            Stage.LOBBY -> !words.any{it in setOf("iniciar","start","comenzar","decolar")}
+            Stage.FLIGHT -> false
+            Stage.DONE -> true
+            Stage.DESCENT -> words.any{it.startsWith("hp ")||it in setOf("recoger","equipar","pick up","equip")}
+            else -> false
+        }
+    }
     fun invalidate(){generation++;pending=null;previous=null;groundFrames=0}
     fun observe(ts:Long,raw:List<HudLine>,joystick:FloatArray?):Action? {
         if(ts<=last || ts<=earliestFrame || pending!=null)return null

@@ -6,6 +6,20 @@ import kotlin.math.*
 data class HudCircle(val x:Float,val y:Float,val radiusY:Float,val radiusX:Float,val score:Float)
 data class HudCandidates(val width:Int,val height:Int,val circles:List<HudCircle>,val icons:List<IconMatch> = emptyList())
 object AutoHud {
+    /** Inspect the movement area only when the icon template missed the joystick. */
+    fun movementCandidate(pixels:IntArray,width:Int,height:Int):IconMatch? {
+        val w=width/2
+        val top=height/2
+        val h=height-top
+        if(w<160||h<100||width<=height||pixels.size!=width*height)return null
+        val region=IntArray(w*h)
+        for(row in 0 until h)pixels.copyInto(region,row*w,(row+top)*width,(row+top)*width+w)
+        val circles=scan(region,w,h).circles.filter{it.score>=.86f}
+        val best=circles.firstOrNull()?:return null
+        if(circles.drop(1).any{best.score-it.score<.12f})return null
+        return IconMatch(HudIcon.MOVE,best.x*w/width,(top+best.y*h)/height,
+            best.radiusX*w/width,best.radiusY*h/height,best.score)
+    }
     private data class Ring(val dx:IntArray,val dy:IntArray,val innerX:IntArray,val innerY:IntArray,val outerX:IntArray,val outerY:IntArray)
     private fun ring(r:Int):Ring{
         fun offsets(radius:Int,cosine:Boolean)=IntArray(16){i->val a=2*PI*i/16;((if(cosine)cos(a) else sin(a))*radius).roundToInt()}

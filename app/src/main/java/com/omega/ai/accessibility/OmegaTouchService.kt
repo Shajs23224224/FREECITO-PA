@@ -88,7 +88,7 @@ class OmegaTouchService:AccessibilityService(){
             pauseButton?.isEnabled=active
             panelStatus?.text=if(!active&&RuntimeSession.isClosing())"Cerrando sesión" else if(!active&&!RuntimeSession.canStart())"Cierre incompleto" else if(!active)panelText else when{
                 RuntimeSession.capturePaused()->RuntimeSession.resourceLabel()
-                TouchBridge.isArmed()->"Gestos habilitados"
+                TouchBridge.isArmed()->GameBinding.training?.status() ?: "Gestos disponibles"
                 else->GameBinding.training?.status()?.take(68) ?: "Esperando evidencia"
             }
         }else removePanel()
@@ -135,9 +135,7 @@ class OmegaTouchService:AccessibilityService(){
         if(Looper.myLooper()!=Looper.getMainLooper()){main.post{dismissPanel()};return}
         panelEnabled=false;main.removeCallbacks(panelPoll);removePanel()
     }
-    private var resumeMatch=false
     private fun pauseFromPanel(){
-        resumeMatch=GameBinding.training?.matchMode==true
         if(!observing)return
         TouchBridge.disarm()
         panelText="Pausado"
@@ -147,8 +145,8 @@ class OmegaTouchService:AccessibilityService(){
     }
     private fun resumeFromPanel(){
         if(observing||!RuntimeSession.canStart()||rootInActiveWindow?.packageName?.toString()!=FreeFireLauncher.PACKAGE)return
-        GameBinding.beginTraining(this,resumeMatch)
-        if(RuntimeSession.start()&&startObservation()){panelText="Buscando entrenamiento";SessionDiagnostics.event("panel","resumed_new_session",true)}
+        GameBinding.beginTraining(this)
+        if(RuntimeSession.start()&&startObservation()){panelText="Reconociendo pantalla de Free Fire";SessionDiagnostics.event("panel","resumed_new_session",true)}
         else{keepPanelOnStop=true;try{RuntimeSession.stop("floating_start_failed")}finally{keepPanelOnStop=false};panelText="No se pudo iniciar"}
     }
     private fun intersectsPanel(x:Float,y:Float,endX:Float,endY:Float,bounds:Rect):Boolean{

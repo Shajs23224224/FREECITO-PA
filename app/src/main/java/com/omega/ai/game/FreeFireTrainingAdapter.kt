@@ -8,9 +8,11 @@ import com.omega.core.release.TouchRequest
 import com.omega.vision.*
 
 /** Screen-derived hypotheses only; no fixed HUD coordinates. */
-internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedPreferences,val matchMode:Boolean=false):AuthorizedGameAdapter,GamePort{
-    override val title=if(matchMode)"Free Fire — partida automática" else "Free Fire — entrenamiento"
-    override val memoryScope=if(matchMode)"freefire:match:drop:v1" else "freefire:training:auto-hud:v1"
+internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedPreferences):AuthorizedGameAdapter,GamePort{
+    override val title="Free Fire — control automático"
+    override val memoryScope="freefire:auto-hud:v2"
+    @Volatile var matchMode=true
+        private set
     override val scope=memoryScope
     override val commandPort:GamePort get()=this
     override val accessibilityTestPackage=FreeFireLauncher.PACKAGE
@@ -99,11 +101,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
         }
     }
     private fun ingestMatch(s:VisionSnapshot,now:Long){
-        val hud=s.hud
-        if(hud!=null && hud.frameNs>lastHud){
-            lastHud=hud.frameNs
-            icons=tracker.update(lastHud,hud.value.icons)
-        }
+        lastMessage=matchPlan.status+" · "+if(s.text==null)"OCR: "+s.ocrStatus else "HUD: "+icons.size+" controles"
         val text=s.text?:return
         if(text.frameNs<=lastOcr)return
         lastOcr=text.frameNs
@@ -115,7 +113,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
         val stick=icons[HudIcon.MOVE]?.takeIf{now-lastHud in 0..1_500_000_000L}?.let{floatArrayOf(it.x,it.y,it.radiusX,it.radiusY)}
         planned=matchPlan.observe(lastOcr,lines,stick)
         if(planned!=null){controlAt=lastOcr;verifiedAt=lastOcr}
-        lastMessage=matchPlan.status
+        lastMessage=if(planned!=null)matchPlan.status else matchPlan.status+" · HUD: "+icons.size+" estables · OCR: "+s.ocrStatus
     }
 
     @Synchronized fun executeMatch(){
@@ -138,7 +136,23 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
     @Synchronized fun ingest(s:VisionSnapshot){
         if(!active||!foreground)return
         val now=SystemClock.elapsedRealtimeNanos()
-        if(matchMode){ingestMatch(s,now);return}
+        val hud=s.hud
+        if(hud!=null && hud.frameNs>lastHud){
+            lastHud=hud.frameNs
+            icons=tracker.update(lastHud,hud.value.icons)
+        }
+        val stable=now-lastHud in 0..1_500_000_000L && (HudIcon.MOVE in icons || icons.size>=2)
+        if(matchMode){
+            val words=s.text?.takeIf{now-it.frameNs in 0..2_500_000_000L}?.value.orEmpty().map{TrainingObservation.normalize(it.text)}
+            if(matchDelivery || !matchPlan.canJoinGround(stable,words)){
+                ingestMatch(s,now);return
+            }
+            planned=null;matchPlan.invalidate();matchMode=false
+            lastOcr=-1;verifiedAt=-1;controlAt=-1
+            SessionDiagnostics.event("adapter","ground_hud_acquired",true)
+        }
+        verifiedAt=if(stable)lastHud else -1L
+        controlAt=verifiedAt
         val tracks=s.tracks?.takeIf{now-it.frameNs in 0..1_000_000_000L}
         if(tracks!=null && verifiedAt>=0 && now-verifiedAt in 0..2_500_000_000L){
             val candidates=tracks.value.filter{route.eligible(it.id,tracks.frameNs) && it.seenNs==tracks.frameNs && it.detection.score>=.7f && it.detection.label.lowercase() in approachLabels}
@@ -151,22 +165,14 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
                 route.observe(ref.id,(box.left+box.right)/2,(box.right-box.left)*(box.bottom-box.top),tracks.frameNs)
             } else route.missing(tracks.frameNs)
         }
-        val h=s.hud
-        if(h!=null&&h.frameNs>lastHud){
-            lastHud=h.frameNs
-            icons=tracker.update(h.frameNs,h.value.icons)
-            controlAt=if(icons.isNotEmpty())h.frameNs else -1L
-            SessionDiagnostics.event("hud_check","found="+h.value.icons.joinToString(","){it.kind.name}+" stable="+icons.keys.joinToString(","))
-        }
         val t=s.text
         if(t!=null&&t.frameNs>lastOcr){
             val prev=lastOcr;lastOcr=t.frameNs
             val lines=t.value.mapNotNull{line->line.box?.let{b->HudLine(line.text,(b.left+b.right)/2,(b.top+b.bottom)/2)}}
             val fresh=now-t.frameNs in 0..2_500_000_000L
-            val marker=if(fresh)TrainingObservation.automaticMarker(lines)?:TrainingObservation.contextualMarker(lines) else null
             health=if(fresh)TrainingObservation.health(lines) else null
             lowReadings=if(fresh&&health?.let{it<.45f}==true&&prev>=0&&lastOcr-prev<=2_500_000_000L)(lowReadings+1).coerceAtMost(2) else if(health?.let{it<.45f}==true)1 else 0
-            val words=if(fresh&&marker!=null)lines.map{TrainingObservation.normalize(it.text)} else emptyList()
+            val words=if(fresh&&stable)lines.map{TrainingObservation.normalize(it.text)} else emptyList()
             effectWords=words.toSet()
             inventory=words.mapNotNull{inventoryPattern.matchEntire(it)}.mapNotNull{
                 val count=it.groupValues[1].toInt();val capacity=it.groupValues[2].toInt()
@@ -180,19 +186,15 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
             completedPrompts.retainAll(controls.map{it.kind}.toSet())
             promptIcons=prompts.update(t.frameNs,controls)
             medkits=if(fresh)icons[HudIcon.HEAL]?.let{TrainingObservation.medkits(lines,it.x,it.y,it.radiusX,it.radiusY)} else null
-            SessionDiagnostics.event("ocr_check","zone_confirmed="+(marker!=null)+" hp_known="+(health!=null)+" kits="+(medkits?.toString()?:"unknown"))
-            if(marker==null){route.resetView();prompts.clear();completedPrompts.clear();promptIcons=emptyMap();lowReadings=0;consecutive=0;lastMarker=null;verifiedAt=-1;state=null;TouchBridge.disarm()}
-            else{
-                consecutive=if(marker==lastMarker&&prev>=0&&t.frameNs-prev<=4_000_000_000L)(consecutive+1).coerceAtMost(2) else 1
-                lastMarker=marker
-                if(consecutive>=2)verifiedAt=t.frameNs else verifiedAt=-1
-            }
         }
-        if(verifiedAt<0||now-verifiedAt !in 0..2_500_000_000L){
-            state=null;lastMessage="Buscando automáticamente zona de entrenamiento";SessionDiagnostics.event("adapter","waiting_training_marker consecutive=$consecutive");return
+        if(now-lastOcr !in 0..2_500_000_000L){
+            health=null;medkits=null;lowReadings=0;inventory=null;effectWords=emptySet();promptIcons=emptyMap()
         }
-        if(controlAt<0||now-controlAt !in 0..1_500_000_000L){
-            state=null;TouchBridge.disarm();lastMessage="Reconociendo HUD · sin controles estables";SessionDiagnostics.event("adapter","waiting_hud");return
+        if(!stable){
+            state=null;TouchBridge.disarm()
+            lastMessage="HUD: "+s.hudStatus+" · "+icons.size+" controles estables"
+            SessionDiagnostics.event("adapter","waiting_hud "+lastMessage)
+            return
         }
         val p=pending
         if(p!=null){

@@ -1,3 +1,7 @@
+# OMEGA v1.0.23
+
+INICIAR IA y el panel flotante usan reconocimiento automático de lobby, vuelo y controles en tierra. Un joystick estable o dos controles estables permiten iniciar la navegación sin leer una etiqueta de entrenamiento.
+
 # OMEGA v1.0.22
 
 Selecciona Partida automática desde Iniciar IA para una sola partida en el modo Battle Royale seleccionado. La secuencia depende de textos, localidades y controles reconocibles en capturas reales. Elige una localidad cercana al indicador de avión cuando es legible o al centro del mapa. Envía el toque de destino, cierra el mapa y busca Saltar. Durante el descenso solo corrige la dirección cuando coinciden referencia visible, control aéreo y joystick estable. El campo de entrenamiento conserva su modo independiente.

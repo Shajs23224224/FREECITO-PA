@@ -129,7 +129,11 @@ class VisionEngine(context: Context) : AutoCloseable {
         if(a) launch(fast,frameNs,now) { detect(pixels,w,h,frameNs) }
         if(b) { val gen=text.generation;launch(text,frameNs,now) { readText(pixels,w,h,frameNs,gen) } }
         if(c) launch(depth,frameNs,now) { estimate(pixels,w,h) }
-        if(d) launch(hud,frameNs,now) { HudCandidates(w,h,emptyList(),IconHud.scan(pixels,w,h)) }
+        if(d) launch(hud,frameNs,now) {
+            val icons=IconHud.scan(pixels,w,h)
+            val movement=if(icons.isNotEmpty() && icons.none{it.kind==HudIcon.MOVE})AutoHud.movementCandidate(pixels,w,h) else null
+            HudCandidates(w,h,emptyList(),if(movement==null)icons else icons+movement)
+        }
     }
 
     private fun <T> launch(lane: Lane<T>,frameNs: Long,received: Long, work: ()->T?) {

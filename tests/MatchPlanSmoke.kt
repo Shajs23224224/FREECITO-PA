@@ -13,6 +13,10 @@ fun main(){
         p.finish(token,true,++ts)
         return a.label
     }
+    check(p.canJoinGround(true,emptyList()))
+    check(!p.canJoinGround(false,listOf("campo de tiro")))
+    check(!p.canJoinGround(true,listOf("saltar")))
+    check(!p.canJoinGround(true,listOf("iniciar")))
     check(read(line("Iniciar"))==null)
     accept(line("Battle Royale"),line("Iniciar"))
     accept(line("Saltar"),line("Mapa",.1f,.1f))
@@ -21,5 +25,7 @@ fun main(){
     accept(*map)
     accept(line("Saltar"))
     check(p.stage==MatchPlan.Stage.DESCENT && p.destination=="factory")
+    check(p.canJoinGround(true,listOf("hp 140/200")))
+    check(!p.canJoinGround(true,listOf("hp 140/200","paracaidas")))
     println("PASS visible lobby, map, destination, close and single jump")
 }

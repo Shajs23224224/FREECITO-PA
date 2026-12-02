@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1.0.22",
+  "version": "1.0.23",
   "status": "compressed_modules_executable_untrained",
   "main": 824,
   "intermediate": 32,
@@ -393,7 +393,7 @@
     "settings_link": true,
     "enabled_connected_armed_diagnostics": true,
     "optional_without_adapter": false,
-    "training_marker_required": true,
+    "training_marker_required": false,
     "floating_panel": {
       "type": "TYPE_ACCESSIBILITY_OVERLAY",
       "non_focusable": true,
@@ -427,7 +427,7 @@
     "minimum_api": 30,
     "calibrated_actions": [],
     "combat_controls_verified": false,
-    "marker_required": true,
+    "marker_required": false,
     "training_verified_on_device": false,
     "receipt": "motion plus growth of tracked landmark; healing requires health increase; contextual prompts require observed postcondition",
     "real_experiences_verified": 0,

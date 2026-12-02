@@ -54,7 +54,7 @@ class MainActivity : Activity() {
             minHeight=dp(48);isClickable=true;isFocusable=true;setOnClickListener{showAccessSettings()}
         }
         root.addView(accessLink,LinearLayout.LayoutParams(-1,-2))
-        root.addView(label("v1.0.22 · Control flotante",12f,Color.LTGRAY).apply { setPadding(0,dp(16),0,0) })
+        root.addView(label("v1.0.23 · Control flotante",12f,Color.LTGRAY).apply { setPadding(0,dp(16),0,0) })
         root.addView(Button(this).apply{text="Ver diagnóstico e historial";isAllCaps=false;setOnClickListener{showDiagnostic()}})
         val scroll=android.widget.ScrollView(this).apply{isFillViewport=true;addView(root)}
         setContentView(scroll); render()
@@ -99,7 +99,7 @@ class MainActivity : Activity() {
     }.getOrNull()
     private fun showAccessSettings(){
         AlertDialog.Builder(this).setTitle("Accesibilidad de OMEGA")
-            .setMessage("OMEGA usa capturas locales y gestos en el campo de entrenamiento reconocido visualmente de Free Fire. No guarda imágenes ni accede a otros juegos. Activa el servicio solo para las pruebas que has autorizado. Puedes detenerlo regresando a OMEGA o deshabilitarlo en Ajustes.")
+            .setMessage("OMEGA usa capturas locales y gestos en la pantalla de Free Fire. No guarda imágenes ni accede a otros juegos. Activa el servicio solo para las pruebas que has autorizado. Puedes detenerlo regresando a OMEGA o deshabilitarlo en Ajustes.")
             .setNegativeButton("Cancelar",null)
             .setPositiveButton("Abrir ajustes"){_,_->
                 try{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
@@ -120,14 +120,21 @@ class MainActivity : Activity() {
         s.neuralStatus?.let { status.append("\n$it") }
         s.resources?.let { status.append("\n$it") }
         if(!s.active && RuntimeSession.canStart() && GameBinding.connection()==Connection.UNCONFIGURED){
-            status.text=launchMessage ?: if(!FreeFireLauncher.available(this)) "Free Fire no encontrado" else if(s.message.startsWith("Sistema detenido"))s.message else "HUD automático · entra al entrenamiento autorizado"
+            status.text=launchMessage ?: if(!FreeFireLauncher.available(this)) "Free Fire no encontrado" else if(s.message.startsWith("Sistema detenido"))s.message else "Listo para reconocer el lobby o los controles de Free Fire"
             button.text="INICIAR IA"
         }else button.text=if(s.active) "DETENER IA" else "INICIAR IA"
         GameBinding.training?.let{status.append("\n"+it.status())}
         val enabled=accessibilityEnabled()
         val connected=TouchBridge.connected()
         val armed=TouchBridge.isArmed()
-        accessStatus.text=when(enabled){true->"Accesibilidad: habilitada";false->"Accesibilidad: deshabilitada";null->"Accesibilidad: estado desconocido"}+" · "+(if(connected)"servicio conectado" else "servicio desconectado")+"\n"+(if(armed)"Transporte de prueba activo" else "Gestos inactivos")
+        accessStatus.text=when(enabled){true->"Accesibilidad: habilitada";false->"Accesibilidad: deshabilitada";null->"Accesibilidad: estado desconocido"}+" · "+(if(connected)"servicio conectado" else "servicio desconectado")+"\n"+when{
+            enabled!=true -> "Activa Accesibilidad para enviar gestos"
+            !connected -> "Esperando conexión del servicio"
+            !s.active -> "Pulsa INICIAR IA"
+            RuntimeSession.capturePaused() -> RuntimeSession.resourceLabel()
+            armed -> "Gestos disponibles"
+            else -> GameBinding.training?.status()?:"Esperando pantalla del juego"
+        }
         accessLink.text=if(enabled==true)"Administrar accesibilidad" else "Configurar accesibilidad"
         button.isEnabled=!awaitingConsent&&(s.active||RuntimeSession.canStart())
     }
@@ -137,18 +144,10 @@ class MainActivity : Activity() {
         if(Build.VERSION.SDK_INT<30){launchMessage="La captura local requiere Android 11 o superior";render();return}
         if(accessibilityEnabled()!=true||!TouchBridge.connected()){showAccessSettings();return}
         if(!FreeFireLauncher.available(this)){launchMessage="Free Fire no encontrado";render();return}
-        fun startMode(match:Boolean){
-            if(!RuntimeSession.canStart())return
-            GameBinding.beginTraining(this,match)
-            if(RuntimeSession.start()&&FreeFireLauncher.open(this)&&TouchBridge.startObservation())launchMessage=null
-            else{RuntimeSession.stop("start_failed");GameBinding.endTraining();launchMessage="No se pudo iniciar"}
-            render()
-        }
-        AlertDialog.Builder(this).setTitle("¿Qué quieres que haga OMEGA?")
-            .setMessage("Partida automática inicia una partida del modo Battle Royale seleccionado, lee el mapa y busca dónde saltar. Entrenamiento usa el campo de práctica.")
-            .setNegativeButton("Cancelar",null)
-            .setNeutralButton("Entrenamiento"){_,_->startMode(false)}
-            .setPositiveButton("Partida automática"){_,_->startMode(true)}.show()
+        GameBinding.beginTraining(this)
+        if(RuntimeSession.start()&&FreeFireLauncher.open(this)&&TouchBridge.startObservation())launchMessage=null
+        else{RuntimeSession.stop("start_failed");GameBinding.endTraining();launchMessage="No se pudo iniciar"}
+        render()
     }
     @Deprecated("Activity result used without external AndroidX dependency")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {

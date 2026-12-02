@@ -96,9 +96,16 @@ class OmegaEmulatorTest : Instrumentation() {
             v.configureLoad(1,true,false,true,false)
             v.offer(rgba,w,h,w*4,4,SystemClock.elapsedRealtimeNanos())
             val end=SystemClock.elapsedRealtime()+45000
+            var nextWarmFrame=SystemClock.elapsedRealtime()+1000
             while(SystemClock.elapsedRealtime()<end){
+                val now=SystemClock.elapsedRealtime()
+                if(now>=nextWarmFrame){
+                    rgba.position(0)
+                    v.offer(rgba,w,h,w*4,4,SystemClock.elapsedRealtimeNanos())
+                    nextWarmFrame=now+1000
+                }
                 val s=v.snapshot()
-                if(s.detectorCompleted>0&&s.ocrCompleted>0)break
+                if(s.tracks!=null&&s.text!=null&&s.detectorCompleted>0&&s.ocrCompleted>0)break
                 SystemClock.sleep(100)
             }
             val s=v.snapshot()
