@@ -16,7 +16,7 @@ l=x['learning']; assert l['head_parameters']==88 and l['eligible_parameters']==7
 m=x['meta']; assert m['role_budgets']==[4,2,1,0] and m['resource_stop_latched'] and m['latency_window']==32
 assert m['resource_states']==['NORMAL','ECONOMY','LIMITED','RECOVERY','STOP'] and m['latency_max_age_ms']==30000 and m['recovery_budget']=='LIMITED' and m['explicit_resource_causes']
 assert m['resource_telemetry']['pss_interval_ms']==10000 and m['resource_telemetry']['system_memory_threshold_guard'] and not m['resource_telemetry']['physical_profile_validated']
-v=x['release']; assert x['version']=='1.0.23' and v['scope_and_freshness_gate'] and not v['gameplay_validated'] and not v['physical_device_validated']
+v=x['release']; assert x['version']=='1.0.24' and v['scope_and_freshness_gate'] and not v['gameplay_validated'] and not v['physical_device_validated']
 a=x['accessibility']; assert a['configured'] and a['public_client_enabled'] and not a['training_marker_required'] and a['max_pending']==1 and not a['delivery_is_reward']
 assert not x['tactical']['live_adapter'] and x['tactical']['actual_game_experiences']==0
 assert n['unique_parameters']+l['head_parameters']==3111624

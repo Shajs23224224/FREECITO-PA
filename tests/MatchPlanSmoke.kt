@@ -27,5 +27,17 @@ fun main(){
     check(p.stage==MatchPlan.Stage.DESCENT && p.destination=="factory")
     check(p.canJoinGround(true,listOf("hp 140/200")))
     check(!p.canJoinGround(true,listOf("hp 140/200","paracaidas")))
+    check(p.visibleLocality(listOf(line("peak",.12f,.13f)))=="peak")
+    check(p.visibleLocality(listOf(line("peak",.12f,.13f),line("mill",.13f,.12f)))==null)
+    val experienced=MatchPlan{if(it=="mill").35f else 0f}
+    fun next(vararg lines:HudLine):String{
+        check(experienced.observe(++ts,lines.toList(),null)==null)
+        val a=checkNotNull(experienced.observe(++ts,lines.toList(),null))
+        experienced.finish(experienced.begin(a),true,++ts)
+        return a.label
+    }
+    next(line("Battle Royale"),line("Iniciar"))
+    next(line("Saltar"),line("Mapa"))
+    check(next(line("Peak"),line("Mill",.65f),line("Factory",.9f))=="mill")
     println("PASS visible lobby, map, destination, close and single jump")
 }

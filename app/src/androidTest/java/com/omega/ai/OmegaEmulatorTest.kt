@@ -146,20 +146,20 @@ class OmegaEmulatorTest : Instrumentation() {
                 if(tf&&hf)simultaneous++
                 if(sample.detectorCompleted>lastDetector){
                     lastDetector=sample.detectorCompleted
-                    check(sample.detectorBackend=="YOLOX-Nano"&&sample.detectorStatus=="inference_ok"){"Detector backend changed: "+sample.detectorBackend}
+                    check(sample.detectorBackend=="YOLOX-Nano"&&sample.observationHealth["detector"]?.detail=="inference_ok"){"Detector backend changed: "+sample.detectorBackend}
                     sample.detectorMs?.let{detectorMs+=it}
                     report("CYCLE detector count="+lastDetector+" ms="+sample.detectorMs+" fresh="+(sample.tracks!=null))
                 }
                 if(sample.ocrCompleted>lastText){
                     lastText=sample.ocrCompleted
-                    check(sample.ocrStatus=="inference_ok"&&(sample.ocrLastCount?:0)>0){"OCR cycle error"}
+                    check(sample.observationHealth["ocr"]?.detail=="inference_ok"&&(sample.ocrLastCount?:0)>0){"OCR cycle error"}
                     sample.ocrMs?.let{textMs+=it}
                     if(!tf)staleOcr++
                     report("CYCLE OCR count="+lastText+" ms="+sample.ocrMs+" fresh="+tf)
                 }
                 if(sample.hudCompleted>lastHud){
                     lastHud=sample.hudCompleted
-                    check(sample.hudStatus=="inference_ok"){"HUD cycle error"}
+                    check(sample.observationHealth["hud"]?.detail=="inference_ok"){"HUD cycle error"}
                     sample.hudMs?.let{hudMs+=it}
                     if(!hf)staleHud++
                     report("CYCLE HUD count="+lastHud+" ms="+sample.hudMs+" fresh="+hf)
@@ -197,7 +197,7 @@ class OmegaEmulatorTest : Instrumentation() {
                 val limit=SystemClock.elapsedRealtime()+30000
                 while(v.snapshot().ocrCompleted==before&&SystemClock.elapsedRealtime()<limit)SystemClock.sleep(100)
                 val after=v.snapshot()
-                check(after.ocrCompleted==before+1&&after.ocrStatus=="inference_ok"){"Missing OCR completion for "+code}
+                check(after.ocrCompleted==before+1&&after.observationHealth["ocr"]?.detail=="inference_ok"){"Missing OCR completion for "+code}
                 after.ocrInferenceMs?.let{dynamicTimes+=it}
                 val age=(SystemClock.elapsedRealtimeNanos()-submitted)/1_000_000L
                 val found=after.text?.takeIf{it.frameNs==submitted}?.value?.any{it.text.contains(code,true)}

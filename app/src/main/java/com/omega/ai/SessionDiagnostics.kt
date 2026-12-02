@@ -30,7 +30,7 @@ internal object SessionDiagnostics {
         }
         scheduleSave()
     }
-    @Synchronized fun begin(session:String){journal.begin(session,"1.0.23");scheduleSave()}
+    @Synchronized fun begin(session:String){journal.begin(session,"1.0.24");scheduleSave()}
     @Synchronized fun end(reason:String){journal.end(reason);scheduleSave()}
     @Synchronized fun event(stage:String,detail:String,force:Boolean=false,expectedSession:String?=null){
         val event=detail.substringBefore(' ').substringBefore(':').substringBefore('=')

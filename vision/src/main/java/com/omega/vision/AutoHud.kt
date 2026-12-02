@@ -4,7 +4,7 @@ import kotlin.math.*
 
 /** Geometry-only hypotheses, not trained game-icon classifications. All locations are normalized. */
 data class HudCircle(val x:Float,val y:Float,val radiusY:Float,val radiusX:Float,val score:Float)
-data class HudCandidates(val width:Int,val height:Int,val circles:List<HudCircle>,val icons:List<IconMatch> = emptyList())
+data class HudCandidates(val width:Int,val height:Int,val circles:List<HudCircle>,val icons:List<IconMatch> = emptyList(),val stickSample:StickPrototype?=null)
 object AutoHud {
     /** Inspect the movement area only when the icon template missed the joystick. */
     fun movementCandidate(pixels:IntArray,width:Int,height:Int):IconMatch? {

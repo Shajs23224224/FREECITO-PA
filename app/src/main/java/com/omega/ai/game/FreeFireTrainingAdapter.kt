@@ -45,7 +45,28 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
     private var effectWords=emptySet<String>()
     private var lowReadings=0
     private var goalReason="Buscando una referencia estable"
-    private val matchPlan=MatchPlan()
+    private fun trials(key:String)=ExperienceScores.read(prefs.getString("trial_$key",null))
+    private var observations=prefs.getLong("learning_events",0L)
+    private val matchPlan=MatchPlan{place->
+        val prior=trials("drop_$place")
+        .65f*(prior.estimate()-.5f)+prior.explore()-.12f
+    }
+    private var landingUntil=-1L
+    private var previousLocality:String?=null
+    private var stickSample:StickPrototype?=null
+    private fun learn(keys:List<String>,success:Boolean,stick:StickPrototype?=null){
+        val edit=prefs.edit()
+        for(key in keys)edit.putString("trial_$key",trials(key).observe(success).encode())
+        if(stick!=null)edit.putString("stick_descriptor",stick.encode())
+        observations++
+        edit.putLong("learning_events",observations).apply()
+        SessionDiagnostics.event("aprendizaje","muestra=$observations resultado=$success contexto="+keys.last(),true)
+    }
+    private fun contextKey(kind:HudIcon,landmark:Boolean)=memoryKey(kind,landmark)+"_"+(if(route.recovering())"recover" else "normal")+"_"+when{
+        health==null->"hp_unknown"
+        health!!<.45f->"hp_low"
+        else->"hp_ok"
+    }
     private var planned:MatchPlan.Action?=null
     private var matchDelivery=false
     private var issued=0
@@ -71,7 +92,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
     private var stateSeq=-1L
     private var health:Float?=null
     private var medkits:Int?=null
-    private data class Pending(val command:Command,val kind:HudIcon,val before:FloatArray,val threshold:Float,val beforeHealth:Float?,val target:Long,val area:Float,val startX:Float,val alignGoal:Boolean,val inventoryBefore:Int?,val landmark:Boolean,var deliveredAt:Long?=null,var failed:Boolean=false,var panFrames:Int=0,var changes:Int=0,var lastFrame:Long=-1)
+    private data class Pending(val command:Command,val kind:HudIcon,val before:FloatArray,val threshold:Float,val beforeHealth:Float?,val target:Long,val area:Float,val startX:Float,val alignGoal:Boolean,val inventoryBefore:Int?,val landmark:Boolean,val contextKey:String,val stick:StickPrototype?,var deliveredAt:Long?=null,var failed:Boolean=false,var panFrames:Int=0,var changes:Int=0,var lastFrame:Long=-1)
     private var pending:Pending?=null
     fun live()=active
     fun matches(w:Int,h:Int)=w>h&&h>0&&w.toFloat()/h in 1.1f..3.5f
@@ -83,10 +104,10 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
     }
     fun currentControlObservationNs():Long?=controlAt.takeIf{accessibilityTestScopeConfirmed()&&it>=0}
     override fun authorized()=active&&foreground
-    @Synchronized fun status()=lastMessage
+    @Synchronized fun status()=lastMessage+" · experiencias "+observations
     @Synchronized fun foreground(value:Boolean){
         foreground=value
-        if(!value){matchPlan.invalidate();planned=null;matchDelivery=false;planner.clear();route.resetView();prompts.clear();completedPrompts.clear();promptIcons=emptyMap();lowReadings=0;inventory=null;effectWords=emptySet();signature=null;noise=0f;verifiedAt=-1;controlAt=-1;consecutive=0;lastMarker=null;state=null;pending=null;tracker.clear();icons=emptyMap();health=null;medkits=null;lastReceipt=null;receiptKind=null;lastMessage="Fuera del juego · gestos desactivados"}
+        if(!value){landingUntil=-1;previousLocality=null;stickSample=null;matchPlan.invalidate();planned=null;matchDelivery=false;planner.clear();route.resetView();prompts.clear();completedPrompts.clear();promptIcons=emptyMap();lowReadings=0;inventory=null;effectWords=emptySet();signature=null;noise=0f;verifiedAt=-1;controlAt=-1;consecutive=0;lastMarker=null;state=null;pending=null;tracker.clear();icons=emptyMap();health=null;medkits=null;lastReceipt=null;receiptKind=null;lastMessage="Fuera del juego · gestos desactivados"}
     }
     @Synchronized fun frame(ts:Long,values:FloatArray){
         if(!active||!foreground||ts<=frameNs||values.size!=64)return
@@ -140,6 +161,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
         if(hud!=null && hud.frameNs>lastHud){
             lastHud=hud.frameNs
             icons=tracker.update(lastHud,hud.value.icons)
+            stickSample=hud.value.stickSample?.takeIf{it.icon==icons[HudIcon.MOVE]}
         }
         val stable=now-lastHud in 0..1_500_000_000L && (HudIcon.MOVE in icons || icons.size>=2)
         if(matchMode){
@@ -147,6 +169,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
             if(matchDelivery || !matchPlan.canJoinGround(stable,words)){
                 ingestMatch(s,now);return
             }
+            if(matchPlan.destination!=null && matchPlan.stage in setOf(MatchPlan.Stage.DESCENT,MatchPlan.Stage.DONE))landingUntil=now+12_000_000_000L
             planned=null;matchPlan.invalidate();matchMode=false
             lastOcr=-1;verifiedAt=-1;controlAt=-1
             SessionDiagnostics.event("adapter","ground_hud_acquired",true)
@@ -170,6 +193,15 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
             val prev=lastOcr;lastOcr=t.frameNs
             val lines=t.value.mapNotNull{line->line.box?.let{b->HudLine(line.text,(b.left+b.right)/2,(b.top+b.bottom)/2)}}
             val fresh=now-t.frameNs in 0..2_500_000_000L
+            if(landingUntil>=now && fresh && stable){
+                val locality=matchPlan.visibleLocality(lines.map{it.copy(text=TrainingObservation.normalize(it.text))})
+                if(locality!=null&&locality==previousLocality && prev>=0 && lastOcr-prev<=3_000_000_000L){
+                    val destination=matchPlan.destination
+                    if(destination!=null)learn(listOf("drop_$destination"),locality==destination)
+                    landingUntil=-1
+                }
+                previousLocality=locality
+            }else previousLocality=null
             health=if(fresh)TrainingObservation.health(lines) else null
             lowReadings=if(fresh&&health?.let{it<.45f}==true&&prev>=0&&lastOcr-prev<=2_500_000_000L)(lowReadings+1).coerceAtMost(2) else if(health?.let{it<.45f}==true)1 else 0
             val words=if(fresh&&stable)lines.map{TrainingObservation.normalize(it.text)} else emptyList()
@@ -214,8 +246,8 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
                 if(p.kind==HudIcon.MOVE)route.remember(signature)
                 route.result(p.kind.name,outcome==Outcome.SUCCESS,outcome==Outcome.UNKNOWN,elapsed,now)
                 if(outcome!=Outcome.UNKNOWN){
-                    val sample=if(outcome==Outcome.SUCCESS)1f else 0f
-                    prefs.edit().putFloat(memoryKey(p.kind,p.landmark),.8f*score(p.kind,p.landmark)+.2f*sample).apply()
+                    val success=outcome==Outcome.SUCCESS
+                    learn(listOf("action_"+p.kind.name,p.contextKey),success,if(success && (aligned||changed))p.stick else null)
                 }
                 val cause=when{
                     p.failed->"entrega rechazada"
@@ -251,7 +283,9 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
                 kind==fallback -> 41
                 else -> 40
             }
-            return priority+4f*score(kind,landmark)
+            val history=trials(contextKey(kind,landmark))
+            val general=trials("action_"+kind.name).estimate(score(kind,landmark))
+            return priority+8f*(history.estimate(general)+history.explore())
         }
         val choice=if(pending==null)options.keys.filter{planner.ready(it,options.keys,now)&&utility(it)>=0}.maxByOrNull{utility(it)} else null
         goalReason=reason(choice,now)
@@ -279,7 +313,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
         val icon=icons[kind]?:promptIcons[kind]?.takeIf{now-lastOcr in 0..1_500_000_000L}?:return false
         if(kind==HudIcon.HEAL&&(health==null||health!!>=.45f||(medkits?:0)<=0))return false
         val gesture=HudActionPolicy.gesture(icon,if(kind==HudIcon.MOVE&&route.visible(now)&&!route.recovering())route.heading() else planner.direction())?:run{planner.record(kind,false,now);return false}
-        val p=Pending(command,kind,before.copyOf(),maxOf(.045f,noise*3f+.02f),health,if(route.visible(now))route.target() else -1L,route.area(),route.center(),kind==HudIcon.MOVE&&route.visible(now)&&!route.recovering()&&route.heading()!=0,inventory?.count,route.visible(now))
+        val p=Pending(command,kind,before.copyOf(),maxOf(.045f,noise*3f+.02f),health,if(route.visible(now))route.target() else -1L,route.area(),route.center(),kind==HudIcon.MOVE&&route.visible(now)&&!route.recovering()&&route.heading()!=0,inventory?.count,route.visible(now),contextKey(kind,route.visible(now)),if(kind==HudIcon.MOVE)stickSample else null)
         pending=p;lastReceipt=null;receiptKind=null
         val ok=TouchBridge.submit(TouchRequest(gesture.x,gesture.y,gesture.endX,gesture.endY,gesture.durationMs,SystemClock.elapsedRealtime())){success->
             synchronized(this){if(pending===p){if(success){

@@ -1,3 +1,7 @@
+# OMEGA v1.0.24
+
+Aprendizaje en el teléfono. Los gestos usan recuentos descontados por acción y por contexto; las lecturas inciertas no entrenan la política. Una aproximación o alineación comprobada puede enseñar un descriptor binario local del joystick. La elección de destino incorpora el historial de coincidencias con el nombre observado en el minimapa al aterrizar. El diagnóstico registra las muestras y sus contextos.
+
 # OMEGA v1.0.23
 
 INICIAR IA y el panel flotante usan reconocimiento automático de lobby, vuelo y controles en tierra. Un joystick estable o dos controles estables permiten iniciar la navegación sin leer una etiqueta de entrenamiento.

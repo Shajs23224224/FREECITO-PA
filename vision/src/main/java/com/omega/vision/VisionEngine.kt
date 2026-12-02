@@ -49,6 +49,7 @@ data class VisionSnapshot(
  */
 class VisionEngine(context: Context) : AutoCloseable {
     private val app = context.applicationContext
+    private val hudMemory=app.getSharedPreferences("omega_route_v1",Context.MODE_PRIVATE)
     private val closed = AtomicBoolean(false)
     private class Lane<T>(val intervalNs: Long, val ttlNs: Long) {
         val executor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -131,8 +132,12 @@ class VisionEngine(context: Context) : AutoCloseable {
         if(c) launch(depth,frameNs,now) { estimate(pixels,w,h) }
         if(d) launch(hud,frameNs,now) {
             val icons=IconHud.scan(pixels,w,h)
-            val movement=if(icons.isNotEmpty() && icons.none{it.kind==HudIcon.MOVE})AutoHud.movementCandidate(pixels,w,h) else null
-            HudCandidates(w,h,emptyList(),if(movement==null)icons else icons+movement)
+            val detected=icons.firstOrNull{it.kind==HudIcon.MOVE}
+            val learned=if(detected==null)StickPrototype.decode(hudMemory.getString("stick_descriptor",null))?.locate(pixels,w,h) else null
+            val movement=detected?:learned?:if(icons.isNotEmpty())AutoHud.movementCandidate(pixels,w,h) else null
+            val controls=if(movement!=null && detected==null)icons+movement else icons
+            HudCandidates(w,h,emptyList(),controls,movement?.let{StickPrototype.sample(pixels,w,h,it)})
+
         }
     }
 

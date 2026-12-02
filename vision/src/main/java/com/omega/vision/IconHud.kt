@@ -84,3 +84,46 @@ object HudActionPolicy {
         return HudGesture(icon.x,icon.y,x,y,if(icon.kind==HudIcon.MOVE)450L else 80L)
     }
 }
+
+/** Local contrast descriptor of an observed control. Stores 64 binary features. */
+data class StickPrototype(val icon:IconMatch,val bits:Long){
+    fun encode()=listOf(icon.x,icon.y,icon.radiusX,icon.radiusY,bits).joinToString(",")
+    companion object {
+        fun decode(value:String?):StickPrototype? {
+            val f=value?.split(",")?:return null
+            if(f.size!=5)return null
+            val v=f.take(4).map{it.toFloatOrNull()?:return null}
+            if(v.any{!it.isFinite()}||v[0] !in 0f..1f||v[1] !in 0f..1f||v[2] !in .005f.. .25f||v[3] !in .005f.. .25f)return null
+            return StickPrototype(IconMatch(HudIcon.MOVE,v[0],v[1],v[2],v[3],1f),f[4].toLongOrNull()?:return null)
+        }
+        fun sample(pixels:IntArray,w:Int,h:Int,icon:IconMatch):StickPrototype? {
+            if(w<=0||h<=0||pixels.size!=w*h||icon.x-icon.radiusX<0||icon.x+icon.radiusX>1||icon.y-icon.radiusY<0||icon.y+icon.radiusY>1)return null
+            val values=IntArray(64){i->
+                val x=((icon.x+((i%8+.5f)/4-1)*icon.radiusX)*w).toInt().coerceIn(0,w-1)
+                val y=((icon.y+((i/8+.5f)/4-1)*icon.radiusY)*h).toInt().coerceIn(0,h-1)
+                val c=pixels[y*w+x]
+                ((c ushr 16 and 255)*77+(c ushr 8 and 255)*150+(c and 255)*29)/256
+            }
+            val avg=values.average()
+            if(values.sumOf{abs(it-avg)}<64*8)return null
+            var bits=0L
+            for(i in values.indices)if(values[i]>avg)bits=bits or (1L shl i)
+            if(java.lang.Long.bitCount(bits) !in 14..50)return null
+            return StickPrototype(icon,bits)
+        }
+    }
+
+    fun locate(pixels:IntArray,w:Int,h:Int):IconMatch? {
+        var best:IconMatch?=null
+        var bestErrors=65
+        var second=65
+        for(dy in -2..2)for(dx in -2..2){
+            val candidate=icon.copy(x=icon.x+dx*icon.radiusX*.5f,y=icon.y+dy*icon.radiusY*.5f)
+            val observed=sample(pixels,w,h,candidate)?:continue
+            val errors=java.lang.Long.bitCount(observed.bits xor bits)
+            if(errors<bestErrors){second=bestErrors;bestErrors=errors;best=candidate}
+            else if(errors<second)second=errors
+        }
+        return best?.takeIf{bestErrors<=6 && second-bestErrors>=3}?.copy(score=1f-bestErrors/64f)
+    }
+}

@@ -6,7 +6,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** One match per activation. Coordinates always come from the current game screen. */
-internal class MatchPlan {
+internal class MatchPlan(private val landingBias:(String)->Float={0f}) {
     enum class Stage { LOBBY, FLIGHT, MAP, CLOSE, JUMP, DESCENT, DONE }
     data class Action(val stage:Stage,val label:String,val x:Float,val y:Float,val endX:Float=x,val endY:Float=y)
     var stage=Stage.LOBBY
@@ -21,6 +21,11 @@ internal class MatchPlan {
     private var groundFrames=0
     private var earliestFrame=-1L
     private val places=setOf("peak","clock tower","factory","pochinok","bimasakti strip","katulistiwa","observatory","sentosa","mill","riverside","plantation","hangar","shipyard","keraton","cape town","mars electric","rim nam village","bullseye","circuit","central","brasilia","fields","crossroads","moathouse","ski lodge","quarry","refinery","command post","bayfront","confinement","foundation","shrines")
+    fun visibleLocality(lines:List<HudLine>):String? {
+        val named=lines.filter{it.text in places}
+        if(named.map{it.text}.distinct().size>=3)return null
+        return named.filter{it.x<.3f&&it.y<.3f}.map{it.text}.distinct().singleOrNull()
+    }
     val status get()=when(stage){
         Stage.LOBBY->"Buscando Battle Royale e Iniciar"
         Stage.FLIGHT->"Esperando el vuelo y el minimapa"
@@ -66,7 +71,7 @@ internal class MatchPlan {
             Stage.MAP->if(fullMap){
                 val originX=aircraft?.x?:.5f
                 val originY=aircraft?.y?:.5f
-                tap(named.minWithOrNull(compareBy<HudLine>{hypot((it.x-originX).toDouble(),(it.y-originY).toDouble())}.thenBy{it.text}))
+                tap(named.minWithOrNull(compareBy<HudLine>{hypot((it.x-originX).toDouble(),(it.y-originY).toDouble())-landingBias(it.text).coerceIn(-.35f,.35f)}.thenBy{it.text}))
             } else null
             Stage.CLOSE->if(fullMap)tap(close) else if(jump!=null){stage=Stage.JUMP;previous=null;null} else null
             Stage.JUMP->if(!fullMap)tap(jump) else null
