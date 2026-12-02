@@ -212,6 +212,12 @@ class OmegaTouchService:AccessibilityService(){
         val generation=epoch
         val token=RuntimeSession.token() ?: run{screenshotPending=false;return}
         val adapterAtRequest=GameBinding.training ?: run{screenshotPending=false;return}
+        // The accessibility overlay may be included in display captures.
+        val overlay=panel?.takeIf{it.isShown}?.let{v->
+            val loc=IntArray(2)
+            v.getLocationOnScreen(loc)
+            Rect(loc[0],loc[1],loc[0]+v.width,loc[1]+v.height)
+        }
         val ts=SystemClock.elapsedRealtimeNanos()
         try{takeScreenshot(Display.DEFAULT_DISPLAY,mainExecutor,object:TakeScreenshotCallback{
             override fun onSuccess(screenshot:ScreenshotResult){
@@ -232,6 +238,13 @@ class OmegaTouchService:AccessibilityService(){
                         val w=max(1,(crop.width*scale).toInt());val h=max(1,(crop.height*scale).toInt())
                         small=Bitmap.createScaledBitmap(crop,w,h,true)
                         val pixels=IntArray(w*h);small.getPixels(pixels,0,w,0,0,w,h)
+                        if(overlay!=null && overlay.intersect(bounds)){
+                            val left=((overlay.left-bounds.left)*w/bounds.width()-1).coerceIn(0,w)
+                            val right=((overlay.right-bounds.left)*w/bounds.width()+2).coerceIn(left,w)
+                            val top=((overlay.top-bounds.top)*h/bounds.height()-1).coerceIn(0,h)
+                            val bottom=((overlay.bottom-bounds.top)*h/bounds.height()+2).coerceIn(top,h)
+                            for(y in top until bottom)pixels.fill(Color.BLACK,y*w+left,y*w+right)
+                        }
                         val sig=FloatArray(64){i->
                             val x=((i%8+1)*w/10).coerceIn(0,w-1);val y=((i/8+1)*h/10).coerceIn(0,h-1)
                             val c=pixels[y*w+x];(((c shr 16 and 255)+(c shr 8 and 255)+(c and 255))/765f)

@@ -85,7 +85,7 @@ object RuntimeSession {
         if(capture)return false // one capture producer per session
         if (!GameBinding.canCapture() || !resourceHealthy() || engine?.observe() != true) return false
         vision=VisionEngine(app);configureVision()
-        capture = true; if(budget.commands)TouchBridge.arm(); message = "Observación experimental · v1.0.24"; publish();return true
+        capture = true; if(budget.commands)TouchBridge.arm(); message = "Observación experimental · v1.0.25"; publish();return true
     }
     @Synchronized fun submit(buffer: ByteBuffer, w: Int, h: Int, row: Int, pixel: Int, ts: Long, token:String?): Boolean {
         if(!lifecycle.accepts(token)||closing||!capture||!GameBinding.canCapture()||!resourceHealthy()||capturePaused())return false

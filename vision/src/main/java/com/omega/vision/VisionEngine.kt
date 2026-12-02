@@ -134,7 +134,7 @@ class VisionEngine(context: Context) : AutoCloseable {
             val icons=IconHud.scan(pixels,w,h)
             val detected=icons.firstOrNull{it.kind==HudIcon.MOVE}
             val learned=if(detected==null)StickPrototype.decode(hudMemory.getString("stick_descriptor",null))?.locate(pixels,w,h) else null
-            val movement=detected?:learned?:if(icons.isNotEmpty())AutoHud.movementCandidate(pixels,w,h) else null
+            val movement=detected?:learned?:AutoHud.movementCandidate(pixels,w,h)
             val controls=if(movement!=null && detected==null)icons+movement else icons
             HudCandidates(w,h,emptyList(),controls,movement?.let{StickPrototype.sample(pixels,w,h,it)})
 

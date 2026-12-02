@@ -8,13 +8,13 @@ data class HudCandidates(val width:Int,val height:Int,val circles:List<HudCircle
 object AutoHud {
     /** Inspect the movement area only when the icon template missed the joystick. */
     fun movementCandidate(pixels:IntArray,width:Int,height:Int):IconMatch? {
-        val w=width/2
-        val top=height/2
+        val w=width*3/5
+        val top=height*2/5
         val h=height-top
-        if(w<160||h<100||width<=height||pixels.size!=width*height)return null
+        if(w<140||h<90||width<=height||pixels.size!=width*height)return null
         val region=IntArray(w*h)
         for(row in 0 until h)pixels.copyInto(region,row*w,(row+top)*width,(row+top)*width+w)
-        val circles=scan(region,w,h).circles.filter{it.score>=.86f}
+        val circles=scan(region,w,h,height).circles.filter{it.score>=.86f}
         val best=circles.firstOrNull()?:return null
         if(circles.drop(1).any{best.score-it.score<.12f})return null
         return IconMatch(HudIcon.MOVE,best.x*w/width,(top+best.y*h)/height,
@@ -25,10 +25,10 @@ object AutoHud {
         fun offsets(radius:Int,cosine:Boolean)=IntArray(16){i->val a=2*PI*i/16;((if(cosine)cos(a) else sin(a))*radius).roundToInt()}
         return Ring(offsets(r,true),offsets(r,false),offsets(r-3,true),offsets(r-3,false),offsets(r+3,true),offsets(r+3,false))
     }
-    fun scan(pixels:IntArray,w:Int,h:Int):HudCandidates{
-        if(w !in 160..1024||h !in 100..720||w<=h||pixels.size!=w*h)return HudCandidates(w,h,emptyList())
+    fun scan(pixels:IntArray,w:Int,h:Int,referenceHeight:Int=h):HudCandidates{
+        if(w !in 140..1024||h !in 90..720||w<=h||pixels.size!=w*h)return HudCandidates(w,h,emptyList())
         val luma=IntArray(pixels.size){i->val c=pixels[i];((c ushr 16 and 255)*77+(c ushr 8 and 255)*150+(c and 255)*29) shr 8}
-        val minR=max(12,(h*.045f).roundToInt());val maxR=min(64,(h*.15f).roundToInt())
+        val minR=max(12,(referenceHeight*.045f).roundToInt());val maxR=min(64,(referenceHeight*.15f).roundToInt())
         val step=max(1,h/180)
         val result=mutableListOf<HudCircle>()
         fun response(cx:Int,cy:Int,k:Ring,minimum:Int):Int{

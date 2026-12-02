@@ -35,13 +35,15 @@ internal class MatchPlan(private val landingBias:(String)->Float={0f}) {
         Stage.DESCENT->"Descenso hacia $destination"
         Stage.DONE->"Secuencia de salto terminada"
     }
+    private val hpPattern=Regex("""hp\s*\d{1,4}\s*/\s*[1-9]\d{0,3}""")
     fun canJoinGround(stableHud:Boolean,words:List<String>):Boolean {
-        if(!stableHud || pending!=null)return false
+        val hitPoints=words.any{hpPattern.matches(it)}
+        if((!stableHud && !hitPoints) || pending!=null)return false
         val airborne=words.any{it in setOf("saltar","jump","eject","pular","paracaidas","parachute","open parachute","abrir paracaidas","abrir paraquedas")}
         if(airborne || words.count{it in places}>=3)return false
         return when(stage){
             Stage.LOBBY -> !words.any{it in setOf("iniciar","start","comenzar","decolar")}
-            Stage.FLIGHT -> false
+            Stage.FLIGHT -> stableHud && hitPoints && words.any{it in setOf("recoger","equipar","pick up","equip")}
             Stage.DONE -> true
             Stage.DESCENT -> words.any{it.startsWith("hp ")||it in setOf("recoger","equipar","pick up","equip")}
             else -> false

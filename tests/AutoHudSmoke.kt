@@ -12,6 +12,10 @@ fun main(){
     check(b.circles.any{abs(it.x-239f/w)<.035f&&abs(it.y-57f/h)<.05f}){"no moved ring: "+b.circles}
     check(AutoHud.scan(IntArray(w*h){0xff222222.toInt()},w,h).circles.isEmpty())
     check(AutoHud.scan(screen(79,117,20,false),w,h).circles.isEmpty())
+    val stick=checkNotNull(AutoHud.movementCandidate(screen(79,136,20),w,h))
+    check(abs(stick.x-79f/w)<.035f && abs(stick.y-136f/h)<.05f)
+    check(AutoHud.movementCandidate(screen(79,136,20,false),w,h)==null)
+    check(AutoHud.movementCandidate(IntArray(w*h),w,h)==null)
     val t=HudTracker()
     val c=HudCircle(.2f,.6f,.1f,.06f,.94f);val one=HudCandidates(w,h,listOf(c))
     check(t.update(1,one)==null)

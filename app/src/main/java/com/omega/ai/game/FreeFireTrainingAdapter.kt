@@ -122,7 +122,9 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
         }
     }
     private fun ingestMatch(s:VisionSnapshot,now:Long){
-        lastMessage=matchPlan.status+" · "+if(s.text==null)"OCR: "+s.ocrStatus else "HUD: "+icons.size+" controles"
+        val raw=s.hud?.value?.icons?.size?:0
+        val waiting=if(matchPlan.stage==MatchPlan.Stage.LOBBY)"Leyendo pantalla" else matchPlan.status
+        lastMessage="$waiting · HUD $raw detectados, ${icons.size} estables · OCR ${s.ocrStatus}"
         val text=s.text?:return
         if(text.frameNs<=lastOcr)return
         lastOcr=text.frameNs
@@ -134,7 +136,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
         val stick=icons[HudIcon.MOVE]?.takeIf{now-lastHud in 0..1_500_000_000L}?.let{floatArrayOf(it.x,it.y,it.radiusX,it.radiusY)}
         planned=matchPlan.observe(lastOcr,lines,stick)
         if(planned!=null){controlAt=lastOcr;verifiedAt=lastOcr}
-        lastMessage=if(planned!=null)matchPlan.status else matchPlan.status+" · HUD: "+icons.size+" estables · OCR: "+s.ocrStatus
+        if(planned!=null)lastMessage=matchPlan.status
     }
 
     @Synchronized fun executeMatch(){
@@ -224,7 +226,7 @@ internal class FreeFireTrainingAdapter(private val prefs:android.content.SharedP
         }
         if(!stable){
             state=null;TouchBridge.disarm()
-            lastMessage="HUD: "+s.hudStatus+" · "+icons.size+" controles estables"
+            lastMessage="En tierra · HUD "+(hud?.value?.icons?.size?:0)+" detectados, "+icons.size+" estables · "+s.hudStatus
             SessionDiagnostics.event("adapter","waiting_hud "+lastMessage)
             return
         }

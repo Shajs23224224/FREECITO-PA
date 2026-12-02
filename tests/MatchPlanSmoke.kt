@@ -15,6 +15,8 @@ fun main(){
     }
     check(p.canJoinGround(true,emptyList()))
     check(!p.canJoinGround(false,listOf("campo de tiro")))
+    check(p.canJoinGround(false,listOf("hp 150/200")))
+    check(!p.canJoinGround(false,listOf("hp 150/200","paracaidas")))
     check(!p.canJoinGround(true,listOf("saltar")))
     check(!p.canJoinGround(true,listOf("iniciar")))
     check(read(line("Iniciar"))==null)
